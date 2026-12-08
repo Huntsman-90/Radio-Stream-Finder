@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RadioStream Finder — Универсальный поисковик сетевых радиостанций</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes pulse-bar {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      transform-origin: bottom;
+      animation: pulse-bar 0.8s ease-in-out infinite;
+    }
+    .eq-bar:nth-child(2) { animation-delay: 0.2s; }
+    .eq-bar:nth-child(3) { animation-delay: 0.4s; }
+    .eq-bar:nth-child(4) { animation-delay: 0.1s; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+          <i data-lucide="radio" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">RadioStream Finder</h1>
+          <p class="text-xs text-slate-400">Поиск сетевых радиостанций и прямых ссылок на потоки</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800" aria-label="Разделы">
+        <button id="tab-discover" type="button" data-tab="discover"
+          class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 bg-indigo-600 text-white">
+          <i data-lucide="search" class="w-3.5 h-3.5"></i>
+          <span>Поиск</span>
+        </button>
+        <button id="tab-favorites" type="button" data-tab="favorites"
+          class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 text-slate-400 hover:text-white">
+          <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+          <span>Избранное</span>
+          <span id="fav-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-slate-300">0</span>
+        </button>
+        <button id="tab-history" type="button" data-tab="history"
+          class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 text-slate-400 hover:text-white">
+          <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+          <span>История</span>
+          <span id="history-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-slate-300">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-32">
+
+    <!-- Discover View -->
+    <section id="view-discover" class="space-y-5">
+
+      <!-- Search & Filter Panel -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+        <form id="search-form" class="flex flex-col sm:flex-row gap-2.5">
+          <!-- Search Mode Selector -->
+          <div class="flex rounded-xl bg-slate-950 border border-slate-800 p-1 shrink-0">
+            <button type="button" data-mode="all" class="mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-colors bg-slate-800 text-white">Везде</button>
+            <button type="button" data-mode="name" class="mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white">Название</button>
+            <button type="button" data-mode="tag" class="mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white">Жанр</button>
+          </div>
+
+          <!-- Search Input -->
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="search-input" type="text"
+              placeholder="Введите название станции или жанр (напр. jazz, synthwave, SomaFM, rock)..."
+              class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition-all" />
+            <button id="clear-search-btn" type="button" title="Очистить"
+              class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Submit Button -->
+          <button type="submit"
+            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2 shrink-0 shadow-md shadow-indigo-600/20">
+            <i data-lucide="radar" class="w-4 h-4"></i>
+            <span>Найти</span>
+          </button>
+        </form>
+
+        <!-- Quick Genre Chips -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Популярные жанры:</span>
+            <button id="toggle-filters-btn" type="button" class="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              <span>Фильтры</span>
+            </button>
+          </div>
+          <div id="genre-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Expandable Filters -->
+        <div id="filters-panel" class="hidden pt-3 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label for="filter-country" class="block text-xs text-slate-400 mb-1">Страна</label>
+            <select id="filter-country" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500">
+              <option value="">Все страны</option>
+              <option value="UA">Украина (UA)</option>
+              <option value="US">США (US)</option>
+              <option value="GB">Великобритания (GB)</option>
+              <option value="DE">Германия (DE)</option>
+              <option value="FR">Франция (FR)</option>
+              <option value="PL">Польша (PL)</option>
+              <option value="NL">Нидерланды (NL)</option>
+              <option value="JP">Япония (JP)</option>
+              <option value="CA">Канада (CA)</option>
+              <option value="CH">Швейцария (CH)</option>
+            </select>
+          </div>
+          <div>
+            <label for="filter-codec" class="block text-xs text-slate-400 mb-1">Кодек</label>
+            <select id="filter-codec" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500">
+              <option value="">Любой кодек</option>
+              <option value="MP3">MP3</option>
+              <option value="AAC">AAC / AAC+</option>
+              <option value="OGG">OGG / Opus</option>
+              <option value="FLAC">FLAC</option>
+            </select>
+          </div>
+          <div>
+            <label for="filter-bitrate" class="block text-xs text-slate-400 mb-1">Мин. битрейт</label>
+            <select id="filter-bitrate" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500">
+              <option value="0">Любой</option>
+              <option value="64">64+ kbps</option>
+              <option value="128">128+ kbps</option>
+              <option value="192">192+ kbps</option>
+              <option value="320">320+ kbps</option>
+            </select>
+          </div>
+          <div>
+            <label for="filter-order" class="block text-xs text-slate-400 mb-1">Сортировка</label>
+            <select id="filter-order" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500">
+              <option value="clickcount">По популярности</option>
+              <option value="votes">По рейтингу</option>
+              <option value="bitrate">По битрейту</option>
+              <option value="name">По алфавиту</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+              <input id="filter-https" type="checkbox" class="rounded bg-slate-950 border-slate-700 text-indigo-600 focus:ring-indigo-500/30" />
+              <span>Только HTTPS-потоки (надёжнее воспроизводятся в браузере)</span>
+            </label>
+            <button id="reset-filters-btn" type="button" class="text-xs text-slate-400 hover:text-white underline underline-offset-2">
+              Сбросить фильтры
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status / Fallback Banner -->
+      <div id="status-banner" class="hidden rounded-xl border px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 shrink-0"></i>
+          <span id="status-banner-text"></span>
+        </div>
+        <button id="retry-api-btn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium transition-colors">
+          Обновить каталог
+        </button>
+      </div>
+
+      <!-- Results Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 id="results-title" class="text-sm sm:text-base font-semibold text-white">Популярные станции</h2>
+          <span id="results-count" class="text-xs px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-slate-400">0</span>
+        </div>
+        <div id="api-mirror-badge" class="text-[11px] text-slate-500 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span>Каталог Radio Browser</span>
+        </div>
+      </div>
+
+      <!-- Loading Skeletons -->
+      <div id="loading-grid" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Stations Grid -->
+      <div id="stations-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden text-center py-14 px-4 bg-slate-900/40 border border-slate-800/70 rounded-2xl">
+        <div class="w-12 h-12 rounded-2xl bg-slate-800/80 flex items-center justify-center mx-auto mb-3 text-slate-400">
+          <i data-lucide="radio-tower" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-base font-semibold text-white mb-1">Станции не найдены</h3>
+        <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto mb-4">
+          Попробуйте изменить запрос, переключить режим поиска («Везде» / «Название» / «Жанр») или смягчить фильтры.
+        </p>
+        <button id="empty-reset-btn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors">
+          Показать популярные станции
+        </button>
+      </div>
+
+      <!-- Load More -->
+      <div id="load-more-wrap" class="hidden flex justify-center pt-2">
+        <button id="load-more-btn" type="button"
+          class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sm font-medium text-slate-200 transition-colors flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Загрузить ещё</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Favorites View -->
+    <section id="view-favorites" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold text-white">Избранные станции</h2>
+          <p class="text-xs text-slate-400">Сохранённые радиостанции в вашем браузере</p>
+        </div>
+        <button id="export-fav-m3u-btn" type="button"
+          class="hidden px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 transition-colors flex items-center gap-1.5">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Скачать плейлист (.m3u)</span>
+        </button>
+      </div>
+      <div id="favorites-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      <div id="favorites-empty" class="hidden text-center py-14 px-4 bg-slate-900/40 border border-slate-800/70 rounded-2xl">
+        <i data-lucide="heart" class="w-8 h-8 text-slate-600 mx-auto mb-2.5"></i>
+        <h3 class="text-sm sm:text-base font-semibold text-white mb-1">В избранном пока пусто</h3>
+        <p class="text-xs text-slate-400">Нажмите на сердечко на карточке любой станции, чтобы сохранить её здесь.</p>
+      </div>
+    </section>
+
+    <!-- History View -->
+    <section id="view-history" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold text-white">История скопированных потоков</h2>
+          <p class="text-xs text-slate-400">Быстрый доступ к последним ссылкам, которые вы копировали</p>
+        </div>
+        <button id="clear-history-btn" type="button"
+          class="hidden px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-rose-950/60 border border-slate-800 hover:border-rose-800/60 text-xs text-slate-300 hover:text-rose-200 transition-colors">
+          Очистить историю
+        </button>
+      </div>
+      <div id="history-list" class="space-y-2.5"></div>
+      <div id="history-empty" class="hidden text-center py-14 px-4 bg-slate-900/40 border border-slate-800/70 rounded-2xl">
+        <i data-lucide="clipboard-list" class="w-8 h-8 text-slate-600 mx-auto mb-2.5"></i>
+        <h3 class="text-sm sm:text-base font-semibold text-white mb-1">История копирований пуста</h3>
+        <p class="text-xs text-slate-400">Скопируйте ссылку на поток любой станции, и она появится здесь.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Sticky Audio Player Bar -->
+  <footer id="player-bar" class="fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 shadow-2xl transition-transform duration-300 translate-y-full">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+      <!-- Station Info -->
+      <div class="flex items-center gap-3 min-w-0 flex-1">
+        <button id="player-play-btn" type="button" aria-label="Воспроизвести или остановить"
+          class="w-10 h-10 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shrink-0 transition-colors shadow-lg shadow-indigo-600/25">
+          <i id="player-play-icon" data-lucide="play" class="w-4 h-4 fill-current"></i>
+        </button>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <p id="player-station-name" class="text-sm font-semibold text-white truncate">Выберите станцию</p>
+            <div id="player-eq" class="hidden items-end gap-0.5 h-3.5 shrink-0">
+              <span class="eq-bar w-0.5 h-full bg-emerald-400 rounded-full"></span>
+              <span class="eq-bar w-0.5 h-full bg-emerald-400 rounded-full"></span>
+              <span class="eq-bar w-0.5 h-full bg-emerald-400 rounded-full"></span>
+              <span class="eq-bar w-0.5 h-full bg-emerald-400 rounded-full"></span>
+            </div>
+          </div>
+          <p id="player-status-text" class="text-xs text-slate-400 truncate">Готово к воспроизведению</p>
+        </div>
+      </div>
+
+      <!-- Controls & Quick Copy -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
+        <div class="flex items-center gap-2">
+          <button id="player-mute-btn" type="button" aria-label="Выключить звук" class="p-1.5 text-slate-400 hover:text-white transition-colors">
+            <i id="player-vol-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+          <input id="player-volume" type="range" min="0" max="100" value="80" aria-label="Громкость"
+            class="w-20 sm:w-24 accent-indigo-500 cursor-pointer" />
+        </div>
+
+        <button id="player-copy-btn" type="button"
+          class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors flex items-center gap-1.5">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>Копировать поток</span>
+        </button>
+
+        <button id="player-close-btn" type="button" aria-label="Закрыть плеер" class="p-1.5 text-slate-400 hover:text-white transition-colors">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Station Details & M3U Modal -->
+  <div id="station-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="modal-favicon-wrap" class="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0"></div>
+          <div class="min-w-0">
+            <h3 id="modal-title" class="text-base font-bold text-white truncate"></h3>
+            <p id="modal-subtitle" class="text-xs text-slate-400 truncate"></p>
+          </div>
+        </div>
+        <button id="modal-close-btn" type="button" aria-label="Закрыть" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Direct Stream URL Box -->
+      <div class="space-y-1.5">
+        <label class="block text-xs font-medium text-slate-300">Прямая ссылка на аудиопоток (Resolved Stream URL)</label>
+        <div class="flex gap-2">
+          <input id="modal-stream-resolved" type="text" readonly
+            class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-cyan-300 font-mono outline-none select-all" />
+          <button id="modal-copy-resolved" type="button"
+            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors shrink-0 flex items-center gap-1.5">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Копировать</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Logo URL -->
+      <div id="modal-logo-wrap" class="hidden space-y-1.5">
+        <label class="block text-xs font-medium text-slate-400">Ссылка на логотип (Logo URL)</label>
+        <div class="flex gap-2">
+          <input id="modal-logo-url" type="text" readonly
+            class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 font-mono outline-none select-all" />
+          <button id="modal-copy-logo" type="button"
+            class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors shrink-0 flex items-center gap-1.5">
+            <i data-lucide="image" class="w-3.5 h-3.5"></i>
+            <span>Копировать</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Original URL (if different) -->
+      <div id="modal-original-wrap" class="hidden space-y-1.5">
+        <label class="block text-xs font-medium text-slate-400">Исходный URL каталога / плейлиста</label>
+        <div class="flex gap-2">
+          <input id="modal-stream-original" type="text" readonly
+            class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 font-mono outline-none select-all" />
+          <button id="modal-copy-original" type="button"
+            class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors shrink-0">
+            Копировать
+          </button>
+        </div>
+      </div>
+
+      <!-- Metadata Grid -->
+      <div id="modal-meta" class="grid grid-cols-2 gap-2.5 text-xs bg-slate-950/70 border border-slate-800/80 rounded-xl p-3"></div>
+
+      <!-- Tags -->
+      <div id="modal-tags" class="flex flex-wrap gap-1.5"></div>
+
+      <!-- Modal Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <a id="modal-homepage" href="#" target="_blank" rel="noopener noreferrer"
+          class="hidden text-xs text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          <span>Сайт станции</span>
+        </a>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="modal-download-m3u" type="button"
+            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors flex items-center gap-1.5">
+            <i data-lucide="file-audio" class="w-3.5 h-3.5"></i>
+            <span>Скачать .M3U</span>
+          </button>
+          <button id="modal-play-btn" type="button"
+            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors flex items-center gap-1.5">
+            <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+            <span>Слушать</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 max-w-sm">
+    <div class="bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-xl shadow-2xl flex items-start gap-2.5 text-xs sm:text-sm">
+      <i id="toast-icon" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+      <div class="min-w-0">
+        <p id="toast-title" class="font-semibold"></p>
+        <p id="toast-subtitle" class="text-xs text-slate-400 truncate mt-0.5 font-mono"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Audio Element -->
+  <audio id="audio-engine" preload="none"></audio>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const API_MIRRORS = [
+        'https://de2.api.radio-browser.info',
+        'https://fi1.api.radio-browser.info',
+        'https://all.api.radio-browser.info',
+        'https://de1.api.radio-browser.info',
+        'https://nl1.api.radio-browser.info',
+        'https://at1.api.radio-browser.info'
+      ];
+
+      const DEFAULT_GENRES = [
+        'pop', 'rock', 'jazz', 'electronic', 'chillout', 'ambient',
+        'lofi', 'classical', 'synthwave', 'indie', 'news', 'metal', 'lounge', 'blues'
+      ];
+
+      // Проверенный резервный каталог на случай недоступности внешних зеркал API
+      const FALLBACK_STATIONS = [
+        {
+          stationuuid: 'fb-rp-main',
+          name: 'Radio Paradise — Main Mix',
+          url: 'https://stream.radioparadise.com/aac-320',
+          url_resolved: 'https://stream.radioparadise.com/aac-320',
+          homepage: 'https://radioparadise.com',
+          favicon: '',
+          tags: 'eclectic,rock,indie,electronic,world',
+          country: 'United States',
+          countrycode: 'US',
+          language: 'english',
+          codec: 'AAC',
+          bitrate: 320,
+          clickcount: 15000,
+          votes: 4200
+        },
+        {
+          stationuuid: 'fb-rp-mellow',
+          name: 'Radio Paradise — Mellow Mix',
+          url: 'https://stream.radioparadise.com/mellow-flacm',
+          url_resolved: 'https://stream.radioparadise.com/mellow-flacm',
+          homepage: 'https://radioparadise.com',
+          favicon: '',
+          tags: 'mellow,chillout,indie,acoustic,flac',
+          country: 'United States',
+          countrycode: 'US',
+          language: 'english',
+          codec: 'FLAC',
+          bitrate: 900,
+          clickcount: 8400,
+          votes: 2100
+        },
+        {
+          stationuuid: 'fb-soma-dark',
+          name: 'SomaFM: Dark Zone',
+          url: 'https://ice5.somafm.com/darkzone-128-mp3',
+          url_resolved: 'https://ice5.somafm.com/darkzone-128-mp3',
+          homepage: 'https://somafm.com/darkzone/',
+          favicon: '',
+          tags: 'ambient,dark ambient,electronic,chillout',
+          country: 'United States',
+          countrycode: 'US',
+          language: 'english',
+          codec: 'MP3',
+          bitrate: 128,
+          clickcount: 6100,
+          votes: 1450
+        },
+        {
+          stationuuid: 'fb-soma-sf1033',
+          name: 'SomaFM: SF 10-33',
+          url: 'https://ice5.somafm.com/sf1033-128-mp3',
+          url_resolved: 'https://ice5.somafm.com/sf1033-128-mp3',
+          homepage: 'https://somafm.com/sf1033/',
+          favicon: '',
+          tags: 'ambient,electronic,experimental,lofi',
+          country: 'United States',
+          countrycode: 'US',
+          language: 'english',
+          codec: 'MP3',
+          bitrate: 128,
+          clickcount: 4200,
+          votes: 980
+        },
+        {
+          stationuuid: 'fb-laut-indie',
+          name: 'laut.fm IndieSelect',
+          url: 'https://stream.laut.fm/indieselect',
+          url_resolved: 'https://stream.laut.fm/indieselect',
+          homepage: 'https://laut.fm/indieselect',
+          favicon: '',
+          tags: 'indie,rock,alternative',
+          country: 'Germany',
+          countrycode: 'DE',
+          language: 'german',
+          codec: 'MP3',
+          bitrate: 128,
+          clickcount: 3500,
+          votes: 760
+        },
+        {
+          stationuuid: 'fb-ukr-promin',
+          name: 'Радіо Промінь',
+          url: 'https://radio.ukr.radio/ur2-mp3',
+          url_resolved: 'https://radio.ukr.radio/ur2-mp3',
+          homepage: 'https://promin.fm',
+          favicon: '',
+          tags: 'pop,rock,ukrainian,music,news',
+          country: 'Ukraine',
+          countrycode: 'UA',
+          language: 'ukrainian',
+          codec: 'MP3',
+          bitrate: 192,
+          clickcount: 7200,
+          votes: 1900
+        },
+        {
+          stationuuid: 'fb-ukr-hitfm',
+          name: 'Hit FM Український',
+          url: 'https://online.hitfm.ua/HitFM_Ukr',
+          url_resolved: 'https://online.hitfm.ua/HitFM_Ukr',
+          homepage: 'https://www.hitfm.ua',
+          favicon: '',
+          tags: 'pop,hits,ukrainian,dance',
+          country: 'Ukraine',
+          countrycode: 'UA',
+          language: 'ukrainian',
+          codec: 'MP3',
+          bitrate: 128,
+          clickcount: 9100,
+          votes: 2300
+        },
+        {
+          stationuuid: 'fb-de-youfm',
+          name: 'YOU FM (HR)',
+          url: 'https://dispatcher.rndfnk.com/hr/youfm/live/mp3/high',
+          url_resolved: 'https://dispatcher.rndfnk.com/hr/youfm/live/mp3/high',
+          homepage: 'https://www.you-fm.de',
+          favicon: '',
+          tags: 'pop,dance,electronic,charts',
+          country: 'Germany',
+          countrycode: 'DE',
+          language: 'german',
+          codec: 'MP3',
+          bitrate: 192,
+          clickcount: 5800,
+          votes: 1120
+        },
+        {
+          stationuuid: 'fb-walm-jazz',
+          name: 'Adroit Jazz Underground',
+          url: 'https://icecast.walmradio.com:8443/jazz_opus',
+          url_resolved: 'https://icecast.walmradio.com:8443/jazz_opus',
+          homepage: 'https://walmradio.com',
+          favicon: '',
+          tags: 'jazz,bebop,instrumental,lounge',
+          country: 'United States',
+          countrycode: 'US',
+          language: 'english',
+          codec: 'OGG',
+          bitrate: 160,
+          clickcount: 3900,
+          votes: 840
+        },
+        {
+          stationuuid: 'fb-rekt-nightride',
+          name: 'Nightride FM (Synthwave)',
+          url: 'https://stream.rekt.network/nightride.mp3',
+          url_resolved: 'https://stream.rekt.network/nightride.mp3',
+          homepage: 'https://nightride.fm',
+          favicon: '',
+          tags: 'synthwave,retrowave,electronic,80s',
+          country: 'United States',
+          countrycode: 'US',
+          language: 'english',
+          codec: 'MP3',
+          bitrate: 320,
+          clickcount: 7800,
+          votes: 2100
+        },
+        {
+          stationuuid: 'fb-rekt-chillsynth',
+          name: 'ChillSynth FM',
+          url: 'https://stream.rekt.network/chillsynth.mp3',
+          url_resolved: 'https://stream.rekt.network/chillsynth.mp3',
+          homepage: 'https://nightride.fm',
+          favicon: '',
+          tags: 'chillsynth,synthwave,lofi,chillout,ambient',
+          country: 'United States',
+          countrycode: 'US',
+          language: 'english',
+          codec: 'MP3',
+          bitrate: 320,
+          clickcount: 6400,
+          votes: 1750
+        },
+        {
+          stationuuid: 'fb-rekt-darksynth',
+          name: 'Datawave / DarkSynth FM',
+          url: 'https://stream.rekt.network/darksynth.mp3',
+          url_resolved: 'https://stream.rekt.network/darksynth.mp3',
+          homepage: 'https://nightride.fm',
+          favicon: '',
+          tags: 'darksynth,synthwave,electronic,metal',
+          country: 'United States',
+          countrycode: 'US',
+          language: 'english',
+          codec: 'MP3',
+          bitrate: 320,
+          clickcount: 4500,
+          votes: 1100
+        },
+        {
+          stationuuid: 'fb-rekt-spacesynth',
+          name: 'SpaceSynth FM',
+          url: 'https://stream.rekt.network/spacesynth.mp3',
+          url_resolved: 'https://stream.rekt.network/spacesynth.mp3',
+          homepage: 'https://nightride.fm',
+          favicon: '',
+          tags: 'spacesynth,synthwave,electronic,ambient',
+          country: 'United States',
+          countrycode: 'US',
+          language: 'english',
+          codec: 'MP3',
+          bitrate: 320,
+          clickcount: 3800,
+          votes: 920
+        }
+      ];
+
+      const PAGE_SIZE = 36;
+
+      const state = {
+        activeTab: 'discover',
+        searchMode: 'all', // 'all' | 'name' | 'tag'
+        query: '',
+        activeGenre: '',
+        offset: 0,
+        hasMore: false,
+        isLoading: false,
+        usingFallback: false,
+        activeMirror: null,
+        activeRelay: null,
+        filters: {
+          country: '',
+          codec: '',
+          minBitrate: 0,
+          order: 'clickcount',
+          httpsOnly: false
+        },
+        stations: [],
+        genres: [...DEFAULT_GENRES],
+        favorites: loadStorage('rf_favorites_v1', []),
+        copiedHistory: loadStorage('rf_copied_v1', []),
+        playingStation: null,
+        playerStatus: 'idle', // 'idle' | 'loading' | 'playing' | 'error'
+        volume: 80,
+        muted: false,
+        modalStation: null,
+        lastCopiedId: null,
+        lastCopiedLogoId: null
+      };
+
+      // DOM refs
+      const els = {
+        searchForm: document.getElementById('search-form'),
+        searchInput: document.getElementById('search-input'),
+        clearSearchBtn: document.getElementById('clear-search-btn'),
+        genreChips: document.getElementById('genre-chips'),
+        toggleFiltersBtn: document.getElementById('toggle-filters-btn'),
+        filtersPanel: document.getElementById('filters-panel'),
+        filterCountry: document.getElementById('filter-country'),
+        filterCodec: document.getElementById('filter-codec'),
+        filterBitrate: document.getElementById('filter-bitrate'),
+        filterOrder: document.getElementById('filter-order'),
+        filterHttps: document.getElementById('filter-https'),
+        resetFiltersBtn: document.getElementById('reset-filters-btn'),
+        statusBanner: document.getElementById('status-banner'),
+        statusBannerText: document.getElementById('status-banner-text'),
+        retryApiBtn: document.getElementById('retry-api-btn'),
+        resultsTitle: document.getElementById('results-title'),
+        resultsCount: document.getElementById('results-count'),
+        apiMirrorBadge: document.getElementById('api-mirror-badge'),
+        loadingGrid: document.getElementById('loading-grid'),
+        stationsGrid: document.getElementById('stations-grid'),
+        emptyState: document.getElementById('empty-state'),
+        emptyResetBtn: document.getElementById('empty-reset-btn'),
+        loadMoreWrap: document.getElementById('load-more-wrap'),
+        loadMoreBtn: document.getElementById('load-more-btn'),
+        viewDiscover: document.getElementById('view-discover'),
+        viewFavorites: document.getElementById('view-favorites'),
+        viewHistory: document.getElementById('view-history'),
+        favCount: document.getElementById('fav-count'),
+        historyCount: document.getElementById('history-count'),
+        favoritesGrid: document.getElementById('favorites-grid'),
+        favoritesEmpty: document.getElementById('favorites-empty'),
+        exportFavM3uBtn: document.getElementById('export-fav-m3u-btn'),
+        historyList: document.getElementById('history-list'),
+        historyEmpty: document.getElementById('history-empty'),
+        clearHistoryBtn: document.getElementById('clear-history-btn'),
+        playerBar: document.getElementById('player-bar'),
+        playerPlayBtn: document.getElementById('player-play-btn'),
+        playerPlayIcon: document.getElementById('player-play-icon'),
+        playerStationName: document.getElementById('player-station-name'),
+        playerEq: document.getElementById('player-eq'),
+        playerStatusText: document.getElementById('player-status-text'),
+        playerMuteBtn: document.getElementById('player-mute-btn'),
+        playerVolIcon: document.getElementById('player-vol-icon'),
+        playerVolume: document.getElementById('player-volume'),
+        playerCopyBtn: document.getElementById('player-copy-btn'),
+        playerCloseBtn: document.getElementById('player-close-btn'),
+        audio: document.getElementById('audio-engine'),
+        modal: document.getElementById('station-modal'),
+        modalCloseBtn: document.getElementById('modal-close-btn'),
+        modalFaviconWrap: document.getElementById('modal-favicon-wrap'),
+        modalTitle: document.getElementById('modal-title'),
+        modalSubtitle: document.getElementById('modal-subtitle'),
+        modalStreamResolved: document.getElementById('modal-stream-resolved'),
+        modalCopyResolved: document.getElementById('modal-copy-resolved'),
+        modalOriginalWrap: document.getElementById('modal-original-wrap'),
+        modalStreamOriginal: document.getElementById('modal-stream-original'),
+        modalCopyOriginal: document.getElementById('modal-copy-original'),
+        modalLogoWrap: document.getElementById('modal-logo-wrap'),
+        modalLogoUrl: document.getElementById('modal-logo-url'),
+        modalCopyLogo: document.getElementById('modal-copy-logo'),
+        modalMeta: document.getElementById('modal-meta'),
+        modalTags: document.getElementById('modal-tags'),
+        modalHomepage: document.getElementById('modal-homepage'),
+        modalDownloadM3u: document.getElementById('modal-download-m3u'),
+        modalPlayBtn: document.getElementById('modal-play-btn'),
+        toast: document.getElementById('toast'),
+        toastTitle: document.getElementById('toast-title'),
+        toastSubtitle: document.getElementById('toast-subtitle')
+      };
+
+      let toastTimer = null;
+
+      function loadStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function saveStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          // Ignore storage quota/sandbox restrictions
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getStreamUrl(station) {
+        return (station && (station.url_resolved || station.url)) || '';
+      }
+
+      function isHttpsStream(url) {
+        return String(url || '').trim().toLowerCase().startsWith('https://');
+      }
+
+      function isFavorite(uuid) {
+        return state.favorites.some((s) => s.stationuuid === uuid);
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      const CORS_RELAYS = [
+        { name: 'allorigins', build: (target) => `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}` },
+        { name: 'corsproxy', build: (target) => `https://corsproxy.io/?${encodeURIComponent(target)}` },
+        { name: 'codetabs', build: (target) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(target)}` }
+      ];
+
+      async function fetchJsonWithTimeout(url, timeoutMs = 12000) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(url, {
+            method: 'GET',
+            signal: controller.signal
+          });
+          clearTimeout(timeoutId);
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          return await res.json();
+        } catch (err) {
+          clearTimeout(timeoutId);
+          throw err;
+        }
+      }
+
+      async function fetchSingleMirror(base, pathAndQuery, timeoutMs = 12000) {
+        const data = await fetchJsonWithTimeout(`${base}${pathAndQuery}`, timeoutMs);
+        if (!Array.isArray(data)) throw new Error('Invalid JSON array');
+        return { base, data };
+      }
+
+      // Fetch with fast parallel mirror race + HTTPS relay fallback
+      async function fetchFromRadioBrowser(pathAndQuery) {
+        if (state.activeMirror) {
+          try {
+            const { data } = await fetchSingleMirror(state.activeMirror, pathAndQuery, 12000);
+            state.usingFallback = false;
+            return data;
+          } catch (err) {
+            state.activeMirror = null;
+          }
+        }
+
+        if (state.activeRelay) {
+          try {
+            const target = `https://de2.api.radio-browser.info${pathAndQuery}`;
+            const data = await fetchJsonWithTimeout(state.activeRelay.build(target), 12000);
+            if (Array.isArray(data)) {
+              state.usingFallback = false;
+              return data;
+            }
+          } catch (err) {
+            state.activeRelay = null;
+          }
+        }
+
+        try {
+          const attempts = API_MIRRORS.map((base) => fetchSingleMirror(base, pathAndQuery, 10000));
+          const winner = await Promise.any(attempts);
+          state.activeMirror = winner.base;
+          state.activeRelay = null;
+          state.usingFallback = false;
+          return winner.data;
+        } catch (directErr) {
+          const relayTargets = [
+            `https://de2.api.radio-browser.info${pathAndQuery}`,
+            `https://fi1.api.radio-browser.info${pathAndQuery}`
+          ];
+          const relayAttempts = [];
+          for (const relay of CORS_RELAYS) {
+            for (const target of relayTargets) {
+              relayAttempts.push(
+                fetchJsonWithTimeout(relay.build(target), 12000).then((data) => {
+                  if (!Array.isArray(data)) throw new Error('Invalid relay response');
+                  return { relay, data };
+                })
+              );
+            }
+          }
+          const relayWinner = await Promise.any(relayAttempts);
+          state.activeRelay = relayWinner.relay;
+          state.activeMirror = null;
+          state.usingFallback = false;
+          return relayWinner.data;
+        }
+      }
+
+      function buildSearchParams(overrideType, limitOverride, offsetOverride) {
+        const params = new URLSearchParams();
+        const q = state.query.trim();
+        const genre = state.activeGenre.trim();
+
+        if (overrideType === 'name' && q) {
+          params.set('name', q);
+        } else if (overrideType === 'tag' && (genre || q)) {
+          params.set('tag', genre || q);
+        } else if (genre && !q) {
+          params.set('tag', genre);
+        }
+
+        if (state.filters.country) params.set('countrycode', state.filters.country);
+        if (state.filters.codec) params.set('codec', state.filters.codec);
+        if (state.filters.minBitrate > 0) params.set('bitrateMin', String(state.filters.minBitrate));
+
+        params.set('order', state.filters.order || 'clickcount');
+        params.set('reverse', state.filters.order === 'name' ? 'false' : 'true');
+        params.set('hidebroken', 'true');
+        params.set('limit', String(limitOverride || PAGE_SIZE));
+        params.set('offset', String(offsetOverride !== undefined ? offsetOverride : state.offset));
+        return params.toString();
+      }
+
+      function applyClientFilters(list) {
+        let filtered = list.filter((s) => getStreamUrl(s));
+        if (state.filters.httpsOnly) {
+          filtered = filtered.filter((s) => isHttpsStream(getStreamUrl(s)));
+        }
+        return filtered;
+      }
+
+      function filterFallbackStations() {
+        const q = (state.query || state.activeGenre).trim().toLowerCase();
+        let list = [...FALLBACK_STATIONS];
+        if (q) {
+          list = list.filter((s) => {
+            const nameMatch = s.name.toLowerCase().includes(q);
+            const tagMatch = (s.tags || '').toLowerCase().includes(q);
+            if (state.searchMode === 'name') return nameMatch;
+            if (state.searchMode === 'tag') return tagMatch;
+            return nameMatch || tagMatch;
+          });
+        }
+        if (state.filters.country) {
+          list = list.filter((s) => s.countrycode === state.filters.country);
+        }
+        if (state.filters.codec) {
+          list = list.filter((s) => (s.codec || '').toUpperCase().includes(state.filters.codec));
+        }
+        if (state.filters.minBitrate > 0) {
+          list = list.filter((s) => (s.bitrate || 0) >= state.filters.minBitrate);
+        }
+        if (state.filters.httpsOnly) {
+          list = list.filter((s) => isHttpsStream(getStreamUrl(s)));
+        }
+        return list;
+      }
+
+      async function loadTopGenres() {
+        try {
+          const tags = await fetchFromRadioBrowser('/json/tags?order=stationcount&reverse=true&limit=20&hidebroken=true');
+          if (Array.isArray(tags) && tags.length > 0) {
+            const apiNames = tags
+              .map((t) => (t.name || '').trim().toLowerCase())
+              .filter((t) => t.length >= 2 && t.length <= 20 && !t.includes('http'));
+            const merged = [...new Set([...DEFAULT_GENRES.slice(0, 8), ...apiNames])].slice(0, 18);
+            state.genres = merged;
+            renderGenreChips();
+          }
+        } catch (e) {
+          // Keep DEFAULT_GENRES silently
+        }
+      }
+
+      async function searchStations(append = false) {
+        if (!append) {
+          state.offset = 0;
+          state.stations = [];
+        }
+        state.isLoading = true;
+        renderLoading();
+
+        const q = state.query.trim();
+        const genre = state.activeGenre.trim();
+
+        try {
+          let results = [];
+          if (q && state.searchMode === 'all') {
+            const [byName, byTag] = await Promise.all([
+              fetchFromRadioBrowser(`/json/stations/search?${buildSearchParams('name', PAGE_SIZE, state.offset)}`),
+              fetchFromRadioBrowser(`/json/stations/search?${buildSearchParams('tag', PAGE_SIZE, state.offset)}`)
+            ]);
+            const seen = new Set();
+            const combined = [...(Array.isArray(byName) ? byName : []), ...(Array.isArray(byTag) ? byTag : [])];
+            for (const st of combined) {
+              if (st && st.stationuuid && !seen.has(st.stationuuid)) {
+                seen.add(st.stationuuid);
+                results.push(st);
+              }
+            }
+            state.hasMore = (Array.isArray(byName) && byName.length >= PAGE_SIZE) || (Array.isArray(byTag) && byTag.length >= PAGE_SIZE);
+          } else if (!q && !genre && !state.filters.country && !state.filters.codec && !state.filters.minBitrate && state.filters.order === 'clickcount' && state.offset === 0) {
+            const data = await fetchFromRadioBrowser(`/json/stations/topclick/${PAGE_SIZE}`);
+            results = Array.isArray(data) ? data : [];
+            state.hasMore = results.length >= PAGE_SIZE;
+          } else {
+            const mode = q ? state.searchMode : (genre ? 'tag' : 'default');
+            const data = await fetchFromRadioBrowser(`/json/stations/search?${buildSearchParams(mode, PAGE_SIZE, state.offset)}`);
+            results = Array.isArray(data) ? data : [];
+            state.hasMore = results.length >= PAGE_SIZE;
+          }
+
+          const clean = applyClientFilters(results);
+          if (append) {
+            const existingIds = new Set(state.stations.map((s) => s.stationuuid));
+            state.stations = [...state.stations, ...clean.filter((s) => !existingIds.has(s.stationuuid))];
+          } else {
+            state.stations = clean;
+          }
+
+          hideBanner();
+          updateMirrorBadge(true);
+        } catch (err) {
+          // Вторая попытка: живой каталог SomaFM (40+ каналов)
+          try {
+            const somaRes = await fetch('https://api.somafm.com/channels.json');
+            if (somaRes.ok) {
+              const somaJson = await somaRes.json();
+              if (somaJson && Array.isArray(somaJson.channels)) {
+                const somaStations = somaJson.channels.map((ch) => ({
+                  stationuuid: `somafm-${ch.id}`,
+                  name: `SomaFM: ${ch.title}`,
+                  url: `https://ice1.somafm.com/${ch.id}-128-mp3`,
+                  url_resolved: `https://ice1.somafm.com/${ch.id}-128-mp3`,
+                  homepage: `https://somafm.com/${ch.id}/`,
+                  favicon: ch.xlimage || ch.largeimage || ch.image || '',
+                  tags: (ch.genre || 'electronic,ambient').replace(/\|/g, ','),
+                  country: 'United States',
+                  countrycode: 'US',
+                  language: 'english',
+                  codec: 'MP3',
+                  bitrate: 128,
+                  clickcount: Number(ch.listeners) || 100,
+                  votes: Number(ch.listeners) || 100
+                }));
+                const allCombined = [...somaStations, ...FALLBACK_STATIONS.filter((f) => !f.stationuuid.startsWith('fb-soma-'))];
+                const qLower = (state.query || state.activeGenre).trim().toLowerCase();
+                let filtered = allCombined;
+                if (qLower) {
+                  filtered = allCombined.filter((st) => {
+                    const nm = st.name.toLowerCase().includes(qLower);
+                    const tg = (st.tags || '').toLowerCase().includes(qLower);
+                    return state.searchMode === 'name' ? nm : state.searchMode === 'tag' ? tg : (nm || tg);
+                  });
+                }
+                state.usingFallback = false;
+                state.hasMore = false;
+                state.stations = applyClientFilters(filtered);
+                showBanner('Каталог Radio Browser недоступен — подключён живой каталог SomaFM + проверенные HTTPS-станции.', 'info');
+                els.apiMirrorBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span><span>SomaFM Live + Базовый</span>';
+                return;
+              }
+            }
+          } catch (somaErr) {
+            // Fall through to built-in catalog
+          }
+
+          state.usingFallback = true;
+          state.hasMore = false;
+          state.stations = filterFallbackStations();
+          const reason = err && err.message ? ` (${err.message})` : '';
+          showBanner(`Внешние каталоги заблокированы или недоступны${reason} — показан встроенный список проверенных HTTPS-станций.`, 'warning');
+          updateMirrorBadge(false);
+        } finally {
+          state.isLoading = false;
+          renderStations();
+        }
+      }
+
+      function updateMirrorBadge(online) {
+        if (online) {
+          const host = state.activeMirror
+            ? state.activeMirror.replace('https://', '')
+            : (state.activeRelay ? `через ${state.activeRelay.name}` : 'Radio Browser');
+          els.apiMirrorBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Radio Browser (${escapeHtml(host)})</span>`;
+        } else {
+          els.apiMirrorBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>Резервный каталог</span>`;
+        }
+      }
+
+      function showBanner(msg, type = 'info') {
+        els.statusBannerText.textContent = msg;
+        els.statusBanner.className = 'rounded-xl border px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3 ' +
+          (type === 'warning'
+            ? 'bg-amber-950/40 border-amber-800/70 text-amber-200'
+            : 'bg-slate-900 border-slate-800 text-slate-300');
+        els.statusBanner.classList.remove('hidden');
+      }
+
+      function hideBanner() {
+        els.statusBanner.classList.add('hidden');
+      }
+
+      function renderLoading() {
+        if (!state.isLoading || state.stations.length > 0) {
+          els.loadingGrid.classList.add('hidden');
+          return;
+        }
+        els.emptyState.classList.add('hidden');
+        els.stationsGrid.innerHTML = '';
+        els.loadingGrid.innerHTML = Array.from({ length: 6 }).map(() => `
+          <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-3 animate-pulse">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-slate-800"></div>
+              <div class="flex-1 space-y-2">
+                <div class="h-4 bg-slate-800 rounded w-3/4"></div>
+                <div class="h-3 bg-slate-800 rounded w-1/2"></div>
+              </div>
+            </div>
+            <div class="h-3 bg-slate-800 rounded w-full"></div>
+            <div class="flex gap-2 pt-1">
+              <div class="h-9 bg-slate-800 rounded-xl flex-1"></div>
+              <div class="h-9 bg-slate-800 rounded-xl w-20"></div>
+            </div>
+          </div>
+        `).join('');
+        els.loadingGrid.classList.remove('hidden');
+      }
+
+      function renderGenreChips() {
+        els.genreChips.innerHTML = state.genres.map((g) => {
+          const active = state.activeGenre.toLowerCase() === g.toLowerCase();
+          return `<button type="button" data-genre="${escapeHtml(g)}"
+            class="genre-chip px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors border ${
+              active
+                ? 'bg-indigo-600 border-indigo-500 text-white'
+                : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+            }">#${escapeHtml(g)}</button>`;
+        }).join('');
+      }
+
+      function stationCardHtml(station) {
+        const uuid = station.stationuuid;
+        const streamUrl = getStreamUrl(station);
+        const https = isHttpsStream(streamUrl);
+        const fav = isFavorite(uuid);
+        const isPlayingThis = state.playingStation && state.playingStation.stationuuid === uuid && (state.playerStatus === 'playing' || state.playerStatus === 'loading');
+        const justCopied = state.lastCopiedId === uuid;
+        const justCopiedLogo = state.lastCopiedLogoId === uuid;
+        const hasLogo = Boolean(station.favicon && String(station.favicon).trim());
+
+        const tags = (station.tags || '')
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .slice(0, 3);
+
+        const codec = (station.codec || 'STREAM').toUpperCase();
+        const bitrate = station.bitrate > 0 ? `${station.bitrate} kbps` : 'Auto';
+        const country = station.countrycode || station.country || 'INTL';
+
+        const iconHtml = station.favicon
+          ? `<img src="${escapeHtml(station.favicon)}" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+             <div style="display:none" class="w-full h-full items-center justify-center text-indigo-400 bg-slate-800"><i data-lucide="radio" class="w-5 h-5"></i></div>`
+          : `<div class="w-full h-full flex items-center justify-center text-indigo-400 bg-slate-800"><i data-lucide="radio" class="w-5 h-5"></i></div>`;
+
+        return `
+          <article class="bg-slate-900/80 hover:bg-slate-900 border ${isPlayingThis ? 'border-indigo-500/80 ring-1 ring-indigo-500/30' : 'border-slate-800'} rounded-2xl p-4 flex flex-col justify-between gap-3.5 transition-all">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700/80 overflow-hidden shrink-0">
+                    ${iconHtml}
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-sm font-semibold text-white truncate" title="${escapeHtml(station.name)}">${escapeHtml(station.name || 'Без названия')}</h3>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+                      <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-medium">${escapeHtml(country)}</span>
+                      <span>${escapeHtml(codec)} · ${escapeHtml(bitrate)}</span>
+                      <span class="px-1.5 py-0.5 rounded font-medium ${https ? 'bg-emerald-950/70 text-emerald-400 border border-emerald-800/50' : 'bg-slate-800 text-slate-400'}">${https ? 'HTTPS' : 'HTTP'}</span>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" data-action="fav" data-id="${escapeHtml(uuid)}" title="${fav ? 'Убрать из избранного' : 'В избранное'}"
+                  class="p-1.5 rounded-lg transition-colors shrink-0 ${fav ? 'text-rose-400 bg-rose-950/50 hover:bg-rose-950' : 'text-slate-500 hover:text-rose-400 hover:bg-slate-800'}">
+                  <i data-lucide="heart" class="w-4 h-4 ${fav ? 'fill-current' : ''}"></i>
+                </button>
+              </div>
+
+              <!-- Genre Tags -->
+              <div class="flex flex-wrap gap-1.5 min-h-[24px]">
+                ${tags.length > 0
+                  ? tags.map((t) => `<button type="button" data-action="tag" data-tag="${escapeHtml(t)}" class="px-2 py-0.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300 transition-colors">#${escapeHtml(t)}</button>`).join('')
+                  : '<span class="text-[11px] text-slate-500">Жанр не указан</span>'}
+              </div>
+
+              <!-- Stream URL preview -->
+              <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+                <i data-lucide="link" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+                <span class="text-[11px] font-mono text-slate-400 truncate flex-1">${escapeHtml(streamUrl)}</span>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-2 pt-1">
+              <button type="button" data-action="copy" data-id="${escapeHtml(uuid)}"
+                class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                  justCopied
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                }">
+                <i data-lucide="${justCopied ? 'check' : 'copy'}" class="w-3.5 h-3.5"></i>
+                <span>${justCopied ? 'Скопировано!' : 'Копировать поток'}</span>
+              </button>
+
+              <button type="button" data-action="play" data-id="${escapeHtml(uuid)}" title="${isPlayingThis ? 'Остановить' : 'Слушать превью'}"
+                class="py-2 px-3 rounded-xl text-xs font-medium border transition-colors flex items-center justify-center gap-1 ${
+                  isPlayingThis
+                    ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+                }">
+                <i data-lucide="${isPlayingThis ? 'square' : 'play'}" class="w-3.5 h-3.5 ${isPlayingThis ? '' : 'fill-current'}"></i>
+              </button>
+
+              <button type="button" data-action="copy-logo" data-id="${escapeHtml(uuid)}" ${hasLogo ? '' : 'disabled'}
+                title="${hasLogo ? 'Копировать ссылку на логотип' : 'Логотип отсутствует'}"
+                class="py-2 px-2.5 rounded-xl border transition-colors ${
+                  !hasLogo
+                    ? 'bg-slate-900 border-slate-800 text-slate-600 cursor-not-allowed'
+                    : justCopiedLogo
+                      ? 'bg-emerald-600 border-emerald-500 text-white'
+                      : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300 hover:text-white'
+                }">
+                <i data-lucide="${justCopiedLogo ? 'check' : 'image'}" class="w-3.5 h-3.5"></i>
+              </button>
+
+              <button type="button" data-action="details" data-id="${escapeHtml(uuid)}" title="Детали и .M3U"
+                class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-colors">
+                <i data-lucide="info" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </article>
+        `;
+      }
+
+      function renderStations() {
+        els.loadingGrid.classList.add('hidden');
+        els.resultsCount.textContent = String(state.stations.length);
+
+        if (state.query.trim()) {
+          els.resultsTitle.textContent = `Результаты по запросу «${state.query.trim()}»`;
+        } else if (state.activeGenre) {
+          els.resultsTitle.textContent = `Жанр: #${state.activeGenre}`;
+        } else {
+          els.resultsTitle.textContent = 'Популярные станции';
+        }
+
+        if (state.stations.length === 0) {
+          els.stationsGrid.innerHTML = '';
+          els.emptyState.classList.remove('hidden');
+          els.loadMoreWrap.classList.add('hidden');
+        } else {
+          els.emptyState.classList.add('hidden');
+          els.stationsGrid.innerHTML = state.stations.map(stationCardHtml).join('');
+          els.loadMoreWrap.classList.toggle('hidden', !state.hasMore);
+        }
+        refreshIcons();
+      }
+
+      function renderFavorites() {
+        els.favCount.textContent = String(state.favorites.length);
+        if (state.favorites.length === 0) {
+          els.favoritesGrid.innerHTML = '';
+          els.favoritesEmpty.classList.remove('hidden');
+          els.exportFavM3uBtn.classList.add('hidden');
+        } else {
+          els.favoritesEmpty.classList.add('hidden');
+          els.exportFavM3uBtn.classList.remove('hidden');
+          els.favoritesGrid.innerHTML = state.favorites.map(stationCardHtml).join('');
+        }
+        refreshIcons();
+      }
+
+      function renderHistory() {
+        els.historyCount.textContent = String(state.copiedHistory.length);
+        if (state.copiedHistory.length === 0) {
+          els.historyList.innerHTML = '';
+          els.historyEmpty.classList.remove('hidden');
+          els.clearHistoryBtn.classList.add('hidden');
+        } else {
+          els.historyEmpty.classList.add('hidden');
+          els.clearHistoryBtn.classList.remove('hidden');
+          els.historyList.innerHTML = state.copiedHistory.map((item, idx) => `
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-semibold text-white truncate">${escapeHtml(item.name)}</span>
+                  <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(item.time)}</span>
+                </div>
+                <p class="text-xs font-mono text-cyan-400 truncate mt-0.5">${escapeHtml(item.url)}</p>
+              </div>
+              <button type="button" data-history-copy="${idx}"
+                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>Копировать</span>
+              </button>
+            </div>
+          `).join('');
+        }
+        refreshIcons();
+      }
+
+      // Clipboard with Canvas-safe fallback
+      async function copyToClipboard(text) {
+        if (!text) return false;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (err) {
+          // Fallback below
+        }
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function showToast(title, subtitle = '') {
+        els.toastTitle.textContent = title;
+        els.toastSubtitle.textContent = subtitle;
+        els.toast.classList.remove('opacity-0', 'translate-y-2');
+        els.toast.classList.add('opacity-100', 'translate-y-0');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove('opacity-100', 'translate-y-0');
+          els.toast.classList.add('opacity-0', 'translate-y-2');
+        }, 2800);
+      }
+
+      function findStationById(uuid) {
+        return state.stations.find((s) => s.stationuuid === uuid)
+          || state.favorites.find((s) => s.stationuuid === uuid)
+          || (state.playingStation && state.playingStation.stationuuid === uuid ? state.playingStation : null);
+      }
+
+      async function handleCopyStation(station, customUrl = null) {
+        const url = customUrl || getStreamUrl(station);
+        if (!url) return;
+        const ok = await copyToClipboard(url);
+        if (ok) {
+          state.lastCopiedId = station.stationuuid;
+          const now = new Date();
+          const timeStr = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+          state.copiedHistory = [
+            { uuid: station.stationuuid, name: station.name || 'Радиостанция', url, time: timeStr },
+            ...state.copiedHistory.filter((h) => h.url !== url)
+          ].slice(0, 12);
+          saveStorage('rf_copied_v1', state.copiedHistory);
+          renderHistory();
+          if (state.activeTab === 'discover') renderStations();
+          if (state.activeTab === 'favorites') renderFavorites();
+          showToast('Ссылка на поток скопирована', url);
+          setTimeout(() => {
+            if (state.lastCopiedId === station.stationuuid) {
+              state.lastCopiedId = null;
+              if (state.activeTab === 'discover') renderStations();
+              if (state.activeTab === 'favorites') renderFavorites();
+            }
+          }, 1800);
+        } else {
+          showToast('Не удалось скопировать автоматически', 'Откройте «Детали» и скопируйте вручную');
+        }
+      }
+
+      async function handleCopyLogo(station) {
+        const logoUrl = (station && station.favicon || '').trim();
+        if (!logoUrl) {
+          showToast('Логотип отсутствует', station ? station.name : '');
+          return;
+        }
+        const ok = await copyToClipboard(logoUrl);
+        if (ok) {
+          state.lastCopiedLogoId = station.stationuuid;
+          if (state.activeTab === 'discover') renderStations();
+          if (state.activeTab === 'favorites') renderFavorites();
+          showToast('Ссылка на логотип скопирована', logoUrl);
+          setTimeout(() => {
+            if (state.lastCopiedLogoId === station.stationuuid) {
+              state.lastCopiedLogoId = null;
+              if (state.activeTab === 'discover') renderStations();
+              if (state.activeTab === 'favorites') renderFavorites();
+            }
+          }, 1800);
+        } else {
+          showToast('Не удалось скопировать автоматически', 'Откройте «Детали» и скопируйте вручную');
+        }
+      }
+
+      function toggleFavorite(station) {
+        const exists = isFavorite(station.stationuuid);
+        if (exists) {
+          state.favorites = state.favorites.filter((s) => s.stationuuid !== station.stationuuid);
+          showToast('Удалено из избранного', station.name);
+        } else {
+          state.favorites = [station, ...state.favorites];
+          showToast('Добавлено в избранное', station.name);
+        }
+        saveStorage('rf_favorites_v1', state.favorites);
+        renderFavorites();
+        if (state.activeTab === 'discover') renderStations();
+      }
+
+      // Audio Player
+      function updatePlayerUI() {
+        if (!state.playingStation) {
+          els.playerBar.classList.add('translate-y-full');
+          return;
+        }
+        els.playerBar.classList.remove('translate-y-full');
+        els.playerStationName.textContent = state.playingStation.name || 'Радиостанция';
+
+        const isPlaying = state.playerStatus === 'playing';
+        const isLoading = state.playerStatus === 'loading';
+
+        els.playerEq.classList.toggle('hidden', !isPlaying);
+        els.playerEq.classList.toggle('flex', isPlaying);
+
+        els.playerPlayIcon.setAttribute('data-lucide', isPlaying || isLoading ? 'square' : 'play');
+
+        if (isLoading) {
+          els.playerStatusText.textContent = 'Подключение к потоку...';
+          els.playerStatusText.className = 'text-xs text-amber-400 truncate';
+        } else if (isPlaying) {
+          const codec = (state.playingStation.codec || '').toUpperCase();
+          const br = state.playingStation.bitrate ? `${state.playingStation.bitrate} kbps` : '';
+          els.playerStatusText.textContent = `В эфире${codec || br ? ' · ' : ''}${[codec, br].filter(Boolean).join(' ')}`;
+          els.playerStatusText.className = 'text-xs text-emerald-400 truncate';
+        } else if (state.playerStatus === 'error') {
+          const url = getStreamUrl(state.playingStation);
+          els.playerStatusText.textContent = isHttpsStream(url)
+            ? 'Поток не воспроизводится в браузере — скопируйте ссылку для VLC'
+            : 'HTTP-поток заблокирован браузером — скопируйте ссылку для плеера';
+          els.playerStatusText.className = 'text-xs text-rose-400 truncate';
+        } else {
+          els.playerStatusText.textContent = 'На паузе';
+          els.playerStatusText.className = 'text-xs text-slate-400 truncate';
+        }
+        refreshIcons();
+      }
+
+      function playStation(station) {
+        const url = getStreamUrl(station);
+        if (!url) return;
+
+        if (state.playingStation && state.playingStation.stationuuid === station.stationuuid &&
+            (state.playerStatus === 'playing' || state.playerStatus === 'loading')) {
+          stopPlayer();
+          return;
+        }
+
+        state.playingStation = station;
+        state.playerStatus = 'loading';
+        updatePlayerUI();
+
+        try {
+          els.audio.pause();
+          els.audio.src = url;
+          els.audio.volume = state.muted ? 0 : state.volume / 100;
+          const playPromise = els.audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              state.playerStatus = 'error';
+              updatePlayerUI();
+              if (state.activeTab === 'discover') renderStations();
+              if (state.activeTab === 'favorites') renderFavorites();
+            });
+          }
+        } catch (err) {
+          state.playerStatus = 'error';
+          updatePlayerUI();
+        }
+
+        if (state.activeTab === 'discover') renderStations();
+        if (state.activeTab === 'favorites') renderFavorites();
+      }
+
+      function stopPlayer() {
+        els.audio.pause();
+        els.audio.removeAttribute('src');
+        els.audio.load();
+        state.playerStatus = 'idle';
+        updatePlayerUI();
+        if (state.activeTab === 'discover') renderStations();
+        if (state.activeTab === 'favorites') renderFavorites();
+      }
+
+      // Modal
+      function openModal(station) {
+        state.modalStation = station;
+        const resolved = getStreamUrl(station);
+        const original = station.url || '';
+
+        els.modalTitle.textContent = station.name || 'Станция';
+        els.modalSubtitle.textContent = [station.country, station.language].filter(Boolean).join(' · ') || 'Интернет-радио';
+        els.modalStreamResolved.value = resolved;
+
+        const logoUrl = (station.favicon || '').trim();
+        if (logoUrl) {
+          els.modalLogoUrl.value = logoUrl;
+          els.modalLogoWrap.classList.remove('hidden');
+        } else {
+          els.modalLogoWrap.classList.add('hidden');
+        }
+
+        if (original && original !== resolved) {
+          els.modalStreamOriginal.value = original;
+          els.modalOriginalWrap.classList.remove('hidden');
+        } else {
+          els.modalOriginalWrap.classList.add('hidden');
+        }
+
+        els.modalFaviconWrap.innerHTML = station.favicon
+          ? `<img src="${escapeHtml(station.favicon)}" alt="" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<i data-lucide=\\'radio\\' class=\\'w-6 h-6 text-indigo-400\\'></i>';" />`
+          : `<i data-lucide="radio" class="w-6 h-6 text-indigo-400"></i>`;
+
+        els.modalMeta.innerHTML = `
+          <div><span class="text-slate-500">Кодек:</span> <span class="text-slate-200 font-medium">${escapeHtml((station.codec || '—').toUpperCase())}</span></div>
+          <div><span class="text-slate-500">Битрейт:</span> <span class="text-slate-200 font-medium">${station.bitrate > 0 ? station.bitrate + ' kbps' : 'Авто'}</span></div>
+          <div><span class="text-slate-500">Протокол:</span> <span class="text-slate-200 font-medium">${isHttpsStream(resolved) ? 'HTTPS (безопасный)' : 'HTTP'}</span></div>
+          <div><span class="text-slate-500">Популярность:</span> <span class="text-slate-200 font-medium">${station.clickcount || 0} кликов</span></div>
+        `;
+
+        const tags = (station.tags || '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, 8);
+        els.modalTags.innerHTML = tags.map((t) => `<span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[11px]">#${escapeHtml(t)}</span>`).join('');
+
+        if (station.homepage && /^https?:\/\//i.test(station.homepage)) {
+          els.modalHomepage.href = station.homepage;
+          els.modalHomepage.classList.remove('hidden');
+        } else {
+          els.modalHomepage.classList.add('hidden');
+        }
+
+        els.modal.classList.remove('hidden');
+        refreshIcons();
+      }
+
+      function closeModal() {
+        els.modal.classList.add('hidden');
+        state.modalStation = null;
+      }
+
+      function downloadM3U(stationsList, filename) {
+        const lines = ['#EXTM3U'];
+        for (const st of stationsList) {
+          const url = getStreamUrl(st);
+          if (!url) continue;
+          lines.push(`#EXTINF:-1,${st.name || 'Radio Station'}`);
+          lines.push(url);
+        }
+        const blob = new Blob([lines.join('\n')], { type: 'audio/x-mpegurl;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
+        showToast('Плейлист скачан', filename);
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        els.viewDiscover.classList.toggle('hidden', tab !== 'discover');
+        els.viewFavorites.classList.toggle('hidden', tab !== 'favorites');
+        els.viewHistory.classList.toggle('hidden', tab !== 'history');
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const active = btn.dataset.tab === tab;
+          btn.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 ' +
+            (active ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white');
+        });
+
+        if (tab === 'favorites') renderFavorites();
+        if (tab === 'history') renderHistory();
+        if (tab === 'discover') renderStations();
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.searchMode = btn.dataset.mode;
+          document.querySelectorAll('.mode-btn').forEach((b) => {
+            const active = b.dataset.mode === state.searchMode;
+            b.className = 'mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-colors ' +
+              (active ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white');
+          });
+          if (state.query.trim()) searchStations(false);
+        });
+      });
+
+      els.searchInput.addEventListener('input', () => {
+        els.clearSearchBtn.classList.toggle('hidden', !els.searchInput.value);
+      });
+
+      els.clearSearchBtn.addEventListener('click', () => {
+        els.searchInput.value = '';
+        els.clearSearchBtn.classList.add('hidden');
+        state.query = '';
+        state.activeGenre = '';
+        renderGenreChips();
+        searchStations(false);
+      });
+
+      els.searchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.query = els.searchInput.value.trim();
+        state.activeGenre = '';
+        renderGenreChips();
+        searchStations(false);
+      });
+
+      els.genreChips.addEventListener('click', (e) => {
+        const btn = e.target.closest('.genre-chip');
+        if (!btn) return;
+        const g = btn.dataset.genre;
+        state.activeGenre = state.activeGenre === g ? '' : g;
+        state.query = '';
+        els.searchInput.value = '';
+        els.clearSearchBtn.classList.add('hidden');
+        renderGenreChips();
+        searchStations(false);
+      });
+
+      els.toggleFiltersBtn.addEventListener('click', () => {
+        els.filtersPanel.classList.toggle('hidden');
+      });
+
+      [els.filterCountry, els.filterCodec, els.filterBitrate, els.filterOrder, els.filterHttps].forEach((el) => {
+        el.addEventListener('change', () => {
+          state.filters.country = els.filterCountry.value;
+          state.filters.codec = els.filterCodec.value;
+          state.filters.minBitrate = Number(els.filterBitrate.value) || 0;
+          state.filters.order = els.filterOrder.value;
+          state.filters.httpsOnly = els.filterHttps.checked;
+          searchStations(false);
+        });
+      });
+
+      function resetAllFilters() {
+        state.query = '';
+        state.activeGenre = '';
+        els.searchInput.value = '';
+        els.clearSearchBtn.classList.add('hidden');
+        els.filterCountry.value = '';
+        els.filterCodec.value = '';
+        els.filterBitrate.value = '0';
+        els.filterOrder.value = 'clickcount';
+        els.filterHttps.checked = false;
+        state.filters = { country: '', codec: '', minBitrate: 0, order: 'clickcount', httpsOnly: false };
+        renderGenreChips();
+        searchStations(false);
+      }
+
+      els.resetFiltersBtn.addEventListener('click', resetAllFilters);
+      els.emptyResetBtn.addEventListener('click', resetAllFilters);
+      els.retryApiBtn.addEventListener('click', () => searchStations(false));
+
+      els.loadMoreBtn.addEventListener('click', () => {
+        state.offset += PAGE_SIZE;
+        searchStations(true);
+      });
+
+      // Delegated clicks for station cards (Discover + Favorites)
+      function handleGridClick(e) {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+
+        if (action === 'tag') {
+          const tag = btn.dataset.tag;
+          state.activeGenre = tag;
+          state.query = '';
+          els.searchInput.value = '';
+          els.clearSearchBtn.classList.add('hidden');
+          switchTab('discover');
+          renderGenreChips();
+          searchStations(false);
+          return;
+        }
+
+        const station = findStationById(btn.dataset.id);
+        if (!station) return;
+
+        if (action === 'copy') handleCopyStation(station);
+        else if (action === 'copy-logo') handleCopyLogo(station);
+        else if (action === 'play') playStation(station);
+        else if (action === 'fav') toggleFavorite(station);
+        else if (action === 'details') openModal(station);
+      }
+
+      els.stationsGrid.addEventListener('click', handleGridClick);
+      els.favoritesGrid.addEventListener('click', handleGridClick);
+
+      els.historyList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-history-copy]');
+        if (!btn) return;
+        const idx = Number(btn.dataset.historyCopy);
+        const item = state.copiedHistory[idx];
+        if (item) {
+          copyToClipboard(item.url).then((ok) => {
+            if (ok) showToast('Ссылка скопирована', item.url);
+          });
+        }
+      });
+
+      els.clearHistoryBtn.addEventListener('click', () => {
+        state.copiedHistory = [];
+        saveStorage('rf_copied_v1', []);
+        renderHistory();
+      });
+
+      els.exportFavM3uBtn.addEventListener('click', () => {
+        if (state.favorites.length > 0) {
+          downloadM3U(state.favorites, 'radio_favorites.m3u');
+        }
+      });
+
+      // Audio events
+      els.audio.addEventListener('playing', () => {
+        state.playerStatus = 'playing';
+        updatePlayerUI();
+        if (state.activeTab === 'discover') renderStations();
+        if (state.activeTab === 'favorites') renderFavorites();
+      });
+
+      els.audio.addEventListener('waiting', () => {
+        if (state.playingStation) {
+          state.playerStatus = 'loading';
+          updatePlayerUI();
+        }
+      });
+
+      els.audio.addEventListener('error', () => {
+        if (state.playingStation && els.audio.getAttribute('src')) {
+          state.playerStatus = 'error';
+          updatePlayerUI();
+          if (state.activeTab === 'discover') renderStations();
+          if (state.activeTab === 'favorites') renderFavorites();
+        }
+      });
+
+      els.playerPlayBtn.addEventListener('click', () => {
+        if (!state.playingStation) return;
+        if (state.playerStatus === 'playing' || state.playerStatus === 'loading') {
+          stopPlayer();
+        } else {
+          playStation(state.playingStation);
+        }
+      });
+
+      els.playerVolume.addEventListener('input', () => {
+        state.volume = Number(els.playerVolume.value);
+        state.muted = state.volume === 0;
+        els.audio.volume = state.volume / 100;
+        els.playerVolIcon.setAttribute('data-lucide', state.muted ? 'volume-x' : 'volume-2');
+        refreshIcons();
+      });
+
+      els.playerMuteBtn.addEventListener('click', () => {
+        state.muted = !state.muted;
+        els.audio.volume = state.muted ? 0 : state.volume / 100;
+        els.playerVolIcon.setAttribute('data-lucide', state.muted ? 'volume-x' : 'volume-2');
+        refreshIcons();
+      });
+
+      els.playerCopyBtn.addEventListener('click', () => {
+        if (state.playingStation) handleCopyStation(state.playingStation);
+      });
+
+      els.playerCloseBtn.addEventListener('click', () => {
+        stopPlayer();
+        state.playingStation = null;
+        updatePlayerUI();
+      });
+
+      // Modal events
+      els.modalCloseBtn.addEventListener('click', closeModal);
+      els.modal.addEventListener('click', (e) => {
+        if (e.target === els.modal) closeModal();
+      });
+      els.modalCopyResolved.addEventListener('click', () => {
+        if (state.modalStation) handleCopyStation(state.modalStation, getStreamUrl(state.modalStation));
+      });
+      els.modalCopyOriginal.addEventListener('click', () => {
+        if (state.modalStation) handleCopyStation(state.modalStation, state.modalStation.url);
+      });
+      els.modalCopyLogo.addEventListener('click', () => {
+        if (state.modalStation) handleCopyLogo(state.modalStation);
+      });
+      els.modalPlayBtn.addEventListener('click', () => {
+        if (state.modalStation) {
+          playStation(state.modalStation);
+          closeModal();
+        }
+      });
+      els.modalDownloadM3u.addEventListener('click', () => {
+        if (state.modalStation) {
+          const safeName = (state.modalStation.name || 'station').replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_').slice(0, 40);
+          downloadM3U([state.modalStation], `${safeName}.m3u`);
+        }
+      });
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !els.modal.classList.contains('hidden')) {
+          closeModal();
+        } else if (e.key === '/' && document.activeElement !== els.searchInput && els.modal.classList.contains('hidden')) {
+          e.preventDefault();
+          switchTab('discover');
+          els.searchInput.focus();
+        }
+      });
+
+      // Init
+      renderGenreChips();
+      renderFavorites();
+      renderHistory();
+      refreshIcons();
+      loadTopGenres();
+      searchStations(false);
+    })();
+  </script>
+</body>
+</html>

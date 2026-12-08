@@ -1,0 +1,6 @@
+{
+  "name": "RadioStream Finder",
+  "description": "Универсальный поисковик сетевых радиостанций и прямых ссылок на потоки",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
