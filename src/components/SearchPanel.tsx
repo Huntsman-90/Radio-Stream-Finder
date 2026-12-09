@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type RefObject } from 'react';
 import { Radar, Search, SlidersHorizontal, X } from 'lucide-react';
+import type { CountryOption } from '../data/countries';
 import type { SearchMode, SortOrder, StationFilters } from '../types/radio';
+import { CountryFilter } from './CountryFilter';
 
 interface SearchPanelProps {
   searchInputRef: RefObject<HTMLInputElement | null>;
@@ -8,6 +10,7 @@ interface SearchPanelProps {
   searchMode: SearchMode;
   activeGenre: string;
   genres: string[];
+  countries: CountryOption[];
   filters: StationFilters;
   onInputChange: (val: string) => void;
   onClearSearch: () => void;
@@ -24,6 +27,7 @@ export function SearchPanel({
   searchMode,
   activeGenre,
   genres,
+  countries,
   filters,
   onInputChange,
   onClearSearch,
@@ -34,6 +38,13 @@ export function SearchPanel({
   onResetFilters,
 }: SearchPanelProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const activeFiltersCount = [
+    Boolean(filters.country || filters.countryQuery.trim()),
+    Boolean(filters.codec),
+    filters.minBitrate > 0,
+    filters.httpsOnly,
+  ].filter(Boolean).length;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -112,10 +123,10 @@ export function SearchPanel({
             type="button"
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((prev) => !prev)}
-            className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium"
+            className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1.5 font-medium"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Фильтры</span>
+            <span>Фильтры{activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''}</span>
           </button>
         </div>
 
@@ -143,29 +154,14 @@ export function SearchPanel({
 
       {filtersOpen && (
         <div className="pt-3 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label htmlFor="filter-country" className="block text-xs text-slate-400 mb-1">
-              Страна
-            </label>
-            <select
-              id="filter-country"
-              value={filters.country}
-              onChange={(e) => onFiltersChange({ ...filters, country: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
-            >
-              <option value="">Все страны</option>
-              <option value="UA">Украина (UA)</option>
-              <option value="US">США (US)</option>
-              <option value="GB">Великобритания (GB)</option>
-              <option value="DE">Германия (DE)</option>
-              <option value="FR">Франция (FR)</option>
-              <option value="PL">Польша (PL)</option>
-              <option value="NL">Нидерланды (NL)</option>
-              <option value="JP">Япония (JP)</option>
-              <option value="CA">Канада (CA)</option>
-              <option value="CH">Швейцария (CH)</option>
-            </select>
-          </div>
+          <CountryFilter
+            countries={countries}
+            selectedCode={filters.country}
+            countryQuery={filters.countryQuery}
+            onChange={({ country, countryQuery }) =>
+              onFiltersChange({ ...filters, country, countryQuery })
+            }
+          />
 
           <div>
             <label htmlFor="filter-codec" className="block text-xs text-slate-400 mb-1">

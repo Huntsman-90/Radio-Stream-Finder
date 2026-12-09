@@ -13,7 +13,7 @@ const RADIO_BROWSER_MIRRORS = [
   'https://fi1.api.radio-browser.info',
 ];
 
-const ALLOWED_RB_PREFIXES = ['/json/stations/', '/json/tags'];
+const ALLOWED_RB_PREFIXES = ['/json/stations/', '/json/tags', '/json/countrycodes'];
 
 async function fetchUpstreamJson(url: string, timeoutMs = 8000): Promise<unknown> {
   const controller = new AbortController();

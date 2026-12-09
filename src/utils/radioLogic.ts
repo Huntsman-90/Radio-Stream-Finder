@@ -1,4 +1,5 @@
 import type { CopiedHistoryItem, SearchMode, Station, StationFilters } from '../types/radio';
+import { ALL_COUNTRIES, getCountryByCode, resolveCountryInput } from '../data/countries';
 import { FALLBACK_STATIONS, PAGE_SIZE } from '../data/fallbackStations';
 
 export function getStreamUrl(station: Station | null | undefined): string {
@@ -42,7 +43,16 @@ export function buildSearchParams(options: {
     params.set('tag', genre);
   }
 
-  if (options.filters.country) params.set('countrycode', options.filters.country);
+  if (options.filters.country) {
+    params.set('countrycode', options.filters.country);
+  } else if (options.filters.countryQuery.trim()) {
+    const resolved = resolveCountryInput(ALL_COUNTRIES, options.filters.countryQuery);
+    if (resolved.code) {
+      params.set('countrycode', resolved.code);
+    } else if (resolved.freeText) {
+      params.set('country', resolved.freeText);
+    }
+  }
   if (options.filters.codec) params.set('codec', options.filters.codec);
   if (options.filters.minBitrate > 0) params.set('bitrateMin', String(options.filters.minBitrate));
 
@@ -103,6 +113,22 @@ export function filterStationsLocally(
 
   if (options.filters.country) {
     list = list.filter((s) => s.countrycode === options.filters.country);
+  } else if (options.filters.countryQuery.trim()) {
+    const resolved = resolveCountryInput(ALL_COUNTRIES, options.filters.countryQuery);
+    if (resolved.code) {
+      list = list.filter((s) => s.countrycode === resolved.code);
+    } else {
+      const cq = options.filters.countryQuery.trim().toLowerCase();
+      list = list.filter((s) => {
+        const countryInfo = s.countrycode ? getCountryByCode(s.countrycode) : undefined;
+        return (
+          (s.country || '').toLowerCase().includes(cq) ||
+          (s.countrycode || '').toLowerCase() === cq ||
+          (countryInfo?.nameRu || '').toLowerCase().includes(cq) ||
+          (countryInfo?.nameEn || '').toLowerCase().includes(cq)
+        );
+      });
+    }
   }
   if (options.filters.codec) {
     list = list.filter((s) => (s.codec || '').toUpperCase().includes(options.filters.codec.toUpperCase()));

@@ -1,3 +1,4 @@
+import { ALL_COUNTRIES, mergeCountryCounts, type CountryOption } from '../data/countries';
 import { DEFAULT_GENRES, FALLBACK_STATIONS, PAGE_SIZE } from '../data/fallbackStations';
 import type { CatalogSource, SearchMode, Station, StationFilters } from '../types/radio';
 import {
@@ -66,6 +67,20 @@ export async function loadTopGenres(): Promise<string[]> {
   return [...DEFAULT_GENRES];
 }
 
+export async function loadCountryCounts(): Promise<CountryOption[]> {
+  try {
+    const counts = await fetchFromRadioBrowser<Array<{ name?: string; stationcount?: number }>>(
+      '/json/countrycodes'
+    );
+    if (Array.isArray(counts) && counts.length > 0) {
+      return mergeCountryCounts(ALL_COUNTRIES, counts);
+    }
+  } catch {
+    // Keep ALL_COUNTRIES silently
+  }
+  return ALL_COUNTRIES;
+}
+
 export interface SearchStationsResult {
   stations: Station[];
   hasMore: boolean;
@@ -126,6 +141,7 @@ export async function searchStationsCatalog(params: {
       !q &&
       !genre &&
       !params.filters.country &&
+      !params.filters.countryQuery.trim() &&
       !params.filters.codec &&
       !params.filters.minBitrate &&
       params.filters.order === 'clickcount' &&

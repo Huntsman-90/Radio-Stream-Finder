@@ -8,8 +8,9 @@ import { SearchPanel } from './components/SearchPanel';
 import { StationCard } from './components/StationCard';
 import { StationModal } from './components/StationModal';
 import { Toast } from './components/Toast';
+import { ALL_COUNTRIES, type CountryOption } from './data/countries';
 import { DEFAULT_GENRES, PAGE_SIZE } from './data/fallbackStations';
-import { loadTopGenres, searchStationsCatalog } from './services/radioApi';
+import { loadCountryCounts, loadTopGenres, searchStationsCatalog } from './services/radioApi';
 import type {
   CatalogSource,
   CopiedHistoryItem,
@@ -24,6 +25,7 @@ import { addToHistoryList, getStreamUrl, mergeUniqueStations } from './utils/rad
 
 const INITIAL_FILTERS: StationFilters = {
   country: '',
+  countryQuery: '',
   codec: '',
   minBitrate: 0,
   order: 'clickcount',
@@ -42,6 +44,7 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [stations, setStations] = useState<Station[]>([]);
   const [genres, setGenres] = useState<string[]>(DEFAULT_GENRES);
+  const [countries, setCountries] = useState<CountryOption[]>(ALL_COUNTRIES);
   const [catalogSource, setCatalogSource] = useState<CatalogSource>({
     kind: 'radiobrowser',
     label: 'Каталог Radio Browser',
@@ -120,11 +123,14 @@ export default function App() {
     []
   );
 
-  // Initial load: top genres + initial popular stations
+  // Initial load: top genres + country counts + initial popular stations
   useEffect(() => {
     let active = true;
     loadTopGenres().then((loaded) => {
       if (active) setGenres(loaded);
+    });
+    loadCountryCounts().then((loaded) => {
+      if (active) setCountries(loaded);
     });
     runSearch({
       query: '',
@@ -386,11 +392,20 @@ export default function App() {
     });
   };
 
+  const activeCountryLabel = filters.country
+    ? (() => {
+        const found = countries.find((c) => c.code === filters.country);
+        return found ? `${found.nameRu} (${found.code})` : filters.country;
+      })()
+    : filters.countryQuery.trim();
+
   const resultsTitle = query.trim()
     ? `Результаты по запросу «${query.trim()}»`
     : activeGenre
       ? `Жанр: #${activeGenre}`
-      : 'Популярные станции';
+      : activeCountryLabel
+        ? `Станции: ${activeCountryLabel}`
+        : 'Популярные станции';
 
   const sourceDotClass =
     catalogSource.kind === 'radiobrowser'
@@ -417,6 +432,7 @@ export default function App() {
               searchMode={searchMode}
               activeGenre={activeGenre}
               genres={genres}
+              countries={countries}
               filters={filters}
               onInputChange={setInputValue}
               onClearSearch={handleClearSearch}

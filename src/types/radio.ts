@@ -25,6 +25,7 @@ export interface Station {
 
 export interface StationFilters {
   country: string;
+  countryQuery: string;
   codec: string;
   minBitrate: number;
   order: SortOrder;

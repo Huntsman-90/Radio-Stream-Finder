@@ -14,10 +14,17 @@ import {
   parseStationTags,
   sanitizeM3uFilename,
 } from './radioLogic';
+import {
+  ALL_COUNTRIES,
+  filterCountryOptions,
+  mergeCountryCounts,
+  resolveCountryInput,
+} from '../data/countries';
 import type { Station, StationFilters } from '../types/radio';
 
 const DEFAULT_FILTERS: StationFilters = {
   country: '',
+  countryQuery: '',
   codec: '',
   minBitrate: 0,
   order: 'clickcount',
@@ -39,11 +46,18 @@ test('isHttpsStream validates HTTPS URLs case-insensitively', () => {
   assert.equal(isHttpsStream(''), false);
 });
 
-test('buildSearchParams constructs query parameters cleanly', () => {
+test('buildSearchParams constructs query parameters cleanly including countryQuery', () => {
   const qs = buildSearchParams({
     query: 'synthwave',
     activeGenre: '',
-    filters: { country: 'US', codec: 'MP3', minBitrate: 128, order: 'name', httpsOnly: false },
+    filters: {
+      country: 'US',
+      countryQuery: '',
+      codec: 'MP3',
+      minBitrate: 128,
+      order: 'name',
+      httpsOnly: false,
+    },
     overrideType: 'name',
     limit: 20,
     offset: 40,
@@ -57,6 +71,22 @@ test('buildSearchParams constructs query parameters cleanly', () => {
   assert.equal(params.get('reverse'), 'false');
   assert.equal(params.get('limit'), '20');
   assert.equal(params.get('offset'), '40');
+
+  const qsRu = buildSearchParams({
+    query: '',
+    activeGenre: '',
+    filters: { ...DEFAULT_FILTERS, countryQuery: 'Бразилия' },
+    overrideType: 'default',
+  });
+  assert.equal(new URLSearchParams(qsRu).get('countrycode'), 'BR');
+
+  const qsCustom = buildSearchParams({
+    query: '',
+    activeGenre: '',
+    filters: { ...DEFAULT_FILTERS, countryQuery: 'United' },
+    overrideType: 'default',
+  });
+  assert.equal(new URLSearchParams(qsCustom).get('country'), 'United');
 });
 
 test('applyClientFilters removes empty URLs and respects httpsOnly', () => {
@@ -72,7 +102,7 @@ test('applyClientFilters removes empty URLs and respects httpsOnly', () => {
   assert.equal(httpsOnly[0].stationuuid, '3');
 });
 
-test('filterFallbackStations filters by query, mode, country, codec, and bitrate', () => {
+test('filterFallbackStations filters by query, mode, country, countryQuery, codec, and bitrate', () => {
   const synthResults = filterFallbackStations({
     query: 'synthwave',
     activeGenre: '',
@@ -91,6 +121,34 @@ test('filterFallbackStations filters by query, mode, country, codec, and bitrate
   assert.equal(uaResults.length, 1);
   assert.equal(uaResults[0].countrycode, 'UA');
   assert.ok(uaResults[0].bitrate >= 192);
+
+  const manualDeResults = filterFallbackStations({
+    query: '',
+    activeGenre: '',
+    searchMode: 'all',
+    filters: { ...DEFAULT_FILTERS, countryQuery: 'Германия' },
+  });
+  assert.ok(manualDeResults.length >= 2);
+  assert.ok(manualDeResults.every((s) => s.countrycode === 'DE'));
+});
+
+test('countries catalog supports 200+ countries, bilingual search, aliases, and live count merge', () => {
+  assert.ok(ALL_COUNTRIES.length >= 200);
+
+  const usMatches = filterCountryOptions(ALL_COUNTRIES, 'Америка');
+  assert.ok(usMatches.some((c) => c.code === 'US'));
+
+  const ptMatches = filterCountryOptions(ALL_COUNTRIES, 'Португал');
+  assert.equal(ptMatches[0]?.code, 'PT');
+
+  assert.deepEqual(resolveCountryInput(ALL_COUNTRIES, 'Украина (UA)'), { code: 'UA', freeText: '' });
+  assert.deepEqual(resolveCountryInput(ALL_COUNTRIES, 'япония'), { code: 'JP', freeText: '' });
+  assert.deepEqual(resolveCountryInput(ALL_COUNTRIES, 'Браз'), { code: 'BR', freeText: '' });
+  assert.deepEqual(resolveCountryInput(ALL_COUNTRIES, 'br'), { code: 'BR', freeText: '' });
+  assert.deepEqual(resolveCountryInput(ALL_COUNTRIES, 'United'), { code: '', freeText: 'United' });
+
+  const merged = mergeCountryCounts(ALL_COUNTRIES, [{ name: 'BR', stationcount: 1351 }]);
+  assert.equal(merged.find((c) => c.code === 'BR')?.stationCount, 1351);
 });
 
 test('mapSomaChannels converts SomaFM channels into Station objects', () => {
